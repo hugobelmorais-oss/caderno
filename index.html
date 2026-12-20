@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caderno</title>
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caderno">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-view="list">
+
+  <aside id="sidebar" aria-label="Lista de notas">
+    <header class="side-head">
+      <h1>Caderno</h1>
+      <span id="syncState" class="sync" title="Estado da sincronização com o Google Drive">sem Drive</span>
+      <button id="btnSettings" class="icon" title="Configurações e Google Drive" aria-label="Configurações">⚙</button>
+    </header>
+
+    <div class="new-row">
+      <button id="btnQuick" class="primary" title="Nota rápida com data e hora (Ctrl+Alt+N)">⚡ Nota rápida</button>
+      <button id="btnNew" title="Nova nota a partir de um modelo">+ Modelo</button>
+    </div>
+
+    <input id="search" type="search" placeholder="Buscar texto ou data (20/12/2026)" autocomplete="off" aria-label="Buscar">
+
+    <div class="filters">
+      <label>de <input id="dateFrom" type="date"></label>
+      <label>até <input id="dateTo" type="date"></label>
+      <select id="sortBy" aria-label="Ordenar">
+        <option value="updated">Por atualização</option>
+        <option value="created">Por criação</option>
+      </select>
+      <select id="tplFilter" aria-label="Filtrar por modelo"><option value="">Todos os modelos</option></select>
+      <label class="check"><input id="showTrash" type="checkbox"> Lixeira</label>
+    </div>
+
+    <div id="count" class="count"></div>
+    <ul id="list" class="list"></ul>
+  </aside>
+
+  <main id="editor" aria-label="Editor">
+    <div id="empty" class="empty">
+      <p>Escolha uma nota ou crie uma nova.</p>
+      <p class="hint">⚡ Nota rápida já nasce com data e hora.</p>
+    </div>
+
+    <section id="pane" hidden>
+      <header class="top">
+        <button id="btnBack" class="icon back" aria-label="Voltar à lista">←</button>
+        <div id="meta" class="meta"></div>
+        <div class="seg" role="group" aria-label="Modo">
+          <button data-mode="edit" class="on">Editar</button>
+          <button data-mode="split" class="wide-only">Dividido</button>
+          <button data-mode="read">Ler</button>
+        </div>
+        <button id="btnExport" title="Exportar">Exportar ▾</button>
+        <button id="btnDelete" class="icon" title="Enviar para a lixeira" aria-label="Excluir">🗑</button>
+        <button id="btnRestore" class="icon" title="Restaurar" aria-label="Restaurar" hidden>↩</button>
+      </header>
+
+      <div id="toolbar" class="toolbar" role="toolbar" aria-label="Formatação">
+        <button data-act="h1" title="Título 1">H1</button>
+        <button data-act="h2" title="Título 2">H2</button>
+        <button data-act="bold" title="Negrito (Ctrl+B)"><b>N</b></button>
+        <button data-act="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
+        <button data-act="ul" title="Lista">• Lista</button>
+        <button data-act="task" title="Lista de tarefas">☐ Tarefa</button>
+        <button data-act="quote" title="Citação">“ ”</button>
+        <button data-act="link" title="Link (Ctrl+K)">🔗</button>
+        <button data-act="table" title="Tabela">▦</button>
+        <button data-act="now" title="Inserir data e hora">🕒 Agora</button>
+      </div>
+
+      <div id="work" class="work" data-mode="edit">
+        <textarea id="text" spellcheck="true" lang="pt-BR" aria-label="Texto da nota"></textarea>
+        <article id="preview" class="preview"></article>
+      </div>
+      <div id="statusbar" class="statusbar"></div>
+    </section>
+  </main>
+</div>
+
+<!-- Modelos: escolher -->
+<dialog id="dlgTpl">
+  <form method="dialog">
+    <h2>Nova nota a partir de um modelo</h2>
+    <ul id="tplPick" class="pick"></ul>
+    <menu>
+      <button id="btnManageTpl" type="button">Editar modelos…</button>
+      <button value="cancel">Fechar</button>
+    </menu>
+  </form>
+</dialog>
+
+<!-- Modelos: gerenciar -->
+<dialog id="dlgTplEdit">
+  <form method="dialog">
+    <h2>Meus modelos</h2>
+    <p class="hint">Variáveis: <code>{{data}}</code> <code>{{hora}}</code> <code>{{dia}}</code> (dia da semana). Fuso: America/Fortaleza.</p>
+    <div class="tpl-edit">
+      <ul id="tplList" class="pick"></ul>
+      <div class="tpl-form">
+        <input id="tplName" placeholder="Nome do modelo" aria-label="Nome do modelo">
+        <textarea id="tplBody" rows="14" aria-label="Conteúdo do modelo"></textarea>
+        <div class="row">
+          <button id="tplSave" type="button" class="primary">Salvar modelo</button>
+          <button id="tplDel" type="button">Apagar modelo</button>
+          <button id="tplNewBlank" type="button">Novo modelo em branco</button>
+        </div>
+      </div>
+    </div>
+    <menu><button value="cancel">Fechar</button></menu>
+  </form>
+</dialog>
+
+<!-- Exportar -->
+<dialog id="dlgExport">
+  <form method="dialog">
+    <h2>Exportar nota</h2>
+    <div class="pick-btns">
+      <button type="button" data-exp="pdf">PDF <small>(imprimir → salvar como PDF)</small></button>
+      <button type="button" data-exp="docx">Word (.docx)</button>
+      <button type="button" data-exp="md">Markdown (.md)</button>
+      <button type="button" data-exp="gdoc">Google Docs <small>(precisa do Drive conectado)</small></button>
+      <button type="button" data-exp="copy">Copiar Markdown</button>
+    </div>
+    <menu><button value="cancel">Fechar</button></menu>
+  </form>
+</dialog>
+
+<!-- Configurações -->
+<dialog id="dlgSettings">
+  <form method="dialog">
+    <h2>Configurações</h2>
+    <h3>Google Drive</h3>
+    <p class="hint">As notas viram arquivos <code>.md</code> numa pasta “Caderno” do seu Drive. O app só enxerga o que ele mesmo cria nessa pasta (escopo <code>drive.file</code>). Veja o passo a passo no README.</p>
+    <label>ID do cliente OAuth (Google Cloud)
+      <input id="clientId" placeholder="xxxxxxxx.apps.googleusercontent.com" autocomplete="off">
+    </label>
+    <div class="row">
+      <button id="btnConnect" type="button" class="primary">Conectar e sincronizar</button>
+      <button id="btnSyncNow" type="button">Sincronizar agora</button>
+      <button id="btnDisconnect" type="button">Desconectar</button>
+    </div>
+    <p id="syncMsg" class="hint"></p>
+    <h3>Cópia local</h3>
+    <div class="row">
+      <button id="btnBackup" type="button">Baixar cópia de segurança (.json)</button>
+      <label class="filebtn">Restaurar cópia…<input id="fileRestore" type="file" accept="application/json" hidden></label>
+    </div>
+    <menu><button value="cancel">Fechar</button></menu>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="printArea" aria-hidden="true"></div>
+
+<script src="vendor/marked.umd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
