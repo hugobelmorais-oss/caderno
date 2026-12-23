@@ -20,8 +20,8 @@ input,select,textarea{background:var(--panel);border:1px solid var(--line);borde
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 [hidden]{display:none!important}
 
-#app{display:grid;grid-template-columns:340px 1fr;height:100%}
-#sidebar{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:12px;gap:8px}
+#app{display:grid;grid-template-columns:340px minmax(0,1fr);height:100%}
+#sidebar{min-width:0;overflow-x:hidden;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:12px;gap:8px}
 .side-head{display:flex;align-items:center;gap:8px}
 .side-head h1{font-size:19px;margin:0;flex:1;letter-spacing:.2px}
 .sync{font-size:12px;color:var(--muted)}
@@ -32,6 +32,7 @@ input,select,textarea{background:var(--panel);border:1px solid var(--line);borde
 .filters label{display:flex;align-items:center;gap:4px}
 .filters input[type=date]{padding:4px 6px;font-size:13px}
 .filters select{padding:5px 6px;font-size:13px;max-width:100%}
+.filters-box>summary{font-size:13px;color:var(--muted);padding:2px 0 6px;list-style:revert}
 .count{font-size:12px;color:var(--muted)}
 .list{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
 .list .month{position:sticky;top:0;background:var(--panel);font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);padding:8px 4px 4px;border-bottom:1px solid var(--line)}
@@ -102,7 +103,10 @@ dialog label input{width:100%;margin-top:3px}
 #printArea{display:none}
 
 @media (max-width:820px){
-  #app{grid-template-columns:1fr}
+  #app{grid-template-columns:minmax(0,1fr)}
+  html,body{overflow-x:hidden}
+  .filters input[type=date]{min-width:0;width:9.5em}
+  .filters-box summary{cursor:pointer}
   #app[data-view=list] #editor{display:none}
   #app[data-view=edit] #sidebar{display:none}
   .back{display:inline-block}

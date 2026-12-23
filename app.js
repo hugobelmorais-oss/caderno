@@ -689,6 +689,7 @@ window.addEventListener('online', scheduleSync);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(); });
 
 /* ---------- início ---------- */
+if (window.matchMedia('(min-width: 821px)').matches) $('#filtersBox').open = true;
 refreshTplFilter(); renderList(); paintSyncState(); setMode('edit');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (state.settings.connected && navigator.onLine) setTimeout(() => syncNow(false), 1500);

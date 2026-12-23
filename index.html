@@ -31,6 +31,7 @@
 
     <input id="search" type="search" placeholder="Buscar texto ou data (20/12/2026)" autocomplete="off" aria-label="Buscar">
 
+    <details class="filters-box" id="filtersBox"><summary>Filtros e ordenação</summary>
     <div class="filters">
       <label>de <input id="dateFrom" type="date"></label>
       <label>até <input id="dateTo" type="date"></label>
@@ -40,7 +41,7 @@
       </select>
       <select id="tplFilter" aria-label="Filtrar por modelo"><option value="">Todos os modelos</option></select>
       <label class="check"><input id="showTrash" type="checkbox"> Lixeira</label>
-    </div>
+    </div></details>
 
     <div id="count" class="count"></div>
     <ul id="list" class="list"></ul>
