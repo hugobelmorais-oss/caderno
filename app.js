@@ -535,6 +535,14 @@ const remoteName = (n) => `${fileStamp(n.created)} - ${titleOf(n.body).replace(/
 /* ---------- Google Drive ---------- */
 const API = 'https://www.googleapis.com/drive/v3', UPL = 'https://www.googleapis.com/upload/drive/v3';
 let token = null, tokenExp = 0, syncing = false, syncTimer;
+// a autorização vale cerca de 1 h; fica guardada para não ser pedida a cada abertura
+const TOKEN_KEY = 'caderno.token';
+({ t: token = null, exp: tokenExp = 0 } = load(TOKEN_KEY, {}));
+const hasToken = () => !!token && Date.now() < tokenExp - 60000;
+function dropToken() { token = null; tokenExp = 0; localStorage.removeItem(TOKEN_KEY); }
+// o iPhone/iPad bloqueia a janela do Google se ela não vier de um toque
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const askTap = () => setSyncState('Toque p/ sincronizar', 'warn');
 
 function setSyncState(txt, cls = '') { const e = $('#syncState'); e.textContent = txt; e.className = 'sync ' + cls; }
 function paintSyncState() {
@@ -546,13 +554,13 @@ async function loadGIS() {
   await loadScript('https://accounts.google.com/gsi/client');
 }
 async function getToken(interactive) {
-  if (token && Date.now() < tokenExp - 60000) return token;
+  if (hasToken()) return token;
   await loadGIS();
   return new Promise((res, rej) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: state.settings.clientId.trim(),
       scope: 'https://www.googleapis.com/auth/drive.file',
-      callback: (r) => { if (r.error) return rej(new Error(r.error_description || r.error)); token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000; res(token); },
+      callback: (r) => { if (r.error) return rej(new Error(r.error_description || r.error)); token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000; try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ t: token, exp: tokenExp })); } catch {} res(token); },
       error_callback: (e) => rej(new Error(e.type === 'popup_closed' ? 'janela fechada antes de autorizar' : (e.message || e.type || 'erro de autorização'))),
     });
     client.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
@@ -561,7 +569,7 @@ async function getToken(interactive) {
 async function gfetch(url, opts = {}, interactive = false) {
   const t = await getToken(interactive);
   const r = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + t, ...(opts.headers || {}) } });
-  if (r.status === 401) { token = null; throw new Error('sessão expirou; sincronize de novo'); }
+  if (r.status === 401) { dropToken(); throw new Error('sessão expirou; sincronize de novo'); }
   if (!r.ok) throw new Error(`Drive ${r.status}: ${(await r.text()).slice(0, 160)}`);
   return r;
 }
@@ -603,6 +611,7 @@ async function pullNote(fileId) { const r = await gfetch(`${API}/files/${fileId}
 
 async function syncNow(interactive = false) {
   if (syncing || !state.settings.clientId) return;
+  if (!interactive && isIOS && !hasToken()) return askTap();
   syncing = true; setSyncState('sincronizando…');
   try {
     await ensureFolder(interactive);
@@ -661,6 +670,12 @@ async function exportGoogleDoc(n) {
   if (j.webViewLink) window.open(j.webViewLink, '_blank', 'noopener');
 }
 
+/* toque no indicador do topo: autoriza (se preciso) e sincroniza */
+$('#syncState').addEventListener('click', async () => {
+  if (!state.settings.connected) return $('#btnSettings').click();
+  try { await getToken(false); await syncNow(false); } catch (e) { setSyncState('Drive: erro', 'err'); toast('Erro no Drive: ' + e.message, 6000); }
+});
+
 /* configurações */
 $('#btnSettings').addEventListener('click', () => { $('#clientId').value = state.settings.clientId; paintSyncState(); $('#dlgSettings').showModal(); });
 $('#btnConnect').addEventListener('click', async () => {
@@ -671,7 +686,7 @@ $('#btnConnect').addEventListener('click', async () => {
 $('#btnSyncNow').addEventListener('click', () => syncNow(true));
 $('#btnDisconnect').addEventListener('click', () => {
   if (token && window.google) try { google.accounts.oauth2.revoke(token); } catch {}
-  token = null; Object.assign(state.settings, { connected: false, folderId: '', lastSync: '' }); state.notes.forEach((n) => { n.driveId = null; n.remoteMod = ''; n.dirty = true; });
+  dropToken(); Object.assign(state.settings, { connected: false, folderId: '', lastSync: '' }); state.notes.forEach((n) => { n.driveId = null; n.remoteMod = ''; n.dirty = true; });
   persist(); paintSyncState(); renderList(); $('#syncMsg').textContent = 'Desconectado. As notas continuam neste aparelho; os arquivos no Drive não foram apagados.';
 });
 $('#btnBackup').addEventListener('click', () => download(`caderno-copia-${ymd(nowIso())}.json`, new Blob([JSON.stringify({ notes: state.notes, templates: state.templates }, null, 1)], { type: 'application/json' })));
@@ -692,4 +707,6 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 if (window.matchMedia('(min-width: 821px)').matches) $('#filtersBox').open = true;
 refreshTplFilter(); renderList(); paintSyncState(); setMode('edit');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+// carrega o script do Google antes, para a janela abrir já no toque
+if (state.settings.connected && navigator.onLine) loadGIS().catch(() => {});
 if (state.settings.connected && navigator.onLine) setTimeout(() => syncNow(false), 1500);
