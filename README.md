@@ -15,6 +15,7 @@ Abra `http://localhost:8765` no navegador. Para instalar como janela própria: m
 1. Em console.cloud.google.com, crie um projeto (pode ser na conta pessoal) e ative a **Google Drive API**.
 2. Tela de consentimento OAuth: tipo **Externo**, modo de teste, e adicione sua conta (institucional e/ou pessoal) como usuário de teste. Se a UFPB bloquear apps externos no Workspace, use a conta pessoal ou peça liberação ao NTI.
 3. Credenciais → criar **ID do cliente OAuth** → tipo "Aplicativo da Web". Em "Origens JavaScript autorizadas", inclua `http://localhost:8765` e o endereço onde o app for publicado (https).
+   Para o iPhone, inclua também, em "URIs de redirecionamento autorizados", o endereço do app publicado, terminando em `/` (ex.: `https://usuario.github.io/caderno/`).
 4. No app: ⚙ → cole o ID do cliente → **Conectar e sincronizar**.
 
 O app usa só o escopo `drive.file`: enxerga apenas os arquivos que ele mesmo criou na pasta Caderno. O ID do cliente não é segredo, mas fica só no navegador (não vai para este repositório).

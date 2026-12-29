@@ -540,7 +540,7 @@ const TOKEN_KEY = 'caderno.token';
 ({ t: token = null, exp: tokenExp = 0 } = load(TOKEN_KEY, {}));
 const hasToken = () => !!token && Date.now() < tokenExp - 60000;
 function dropToken() { token = null; tokenExp = 0; localStorage.removeItem(TOKEN_KEY); }
-// o iPhone/iPad bloqueia a janela do Google se ela não vier de um toque
+// o iPhone/iPad costuma bloquear a janela do Google
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const askTap = () => setSyncState('Toque p/ sincronizar', 'warn');
 
@@ -553,20 +553,47 @@ async function loadGIS() {
   if (window.google && google.accounts && google.accounts.oauth2) return;
   await loadScript('https://accounts.google.com/gsi/client');
 }
+function saveToken(value, seconds) {
+  token = value; tokenExp = Date.now() + (seconds || 3600) * 1000;
+  try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ t: token, exp: tokenExp })); } catch {}
+}
+// no iPhone não há janela: a própria tela vai ao Google e volta com a autorização
+const OAUTH_KEY = 'caderno.oauthState';
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, '');
+function redirectToGoogle() {
+  persist();
+  const st = uid(); localStorage.setItem(OAUTH_KEY, st);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+    client_id: state.settings.clientId.trim(), redirect_uri: redirectUri(), response_type: 'token',
+    scope: 'https://www.googleapis.com/auth/drive.file', state: st,
+  }));
+  return new Promise(() => {}); // a página será recarregada na volta
+}
+function readRedirect() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.get('state') || !(p.get('access_token') || p.get('error'))) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const expected = localStorage.getItem(OAUTH_KEY); localStorage.removeItem(OAUTH_KEY);
+  if (p.get('state') !== expected || p.get('error')) return toast('Google não autorizou: ' + (p.get('error') || 'resposta não reconhecida'), 6000);
+  saveToken(p.get('access_token'), Number(p.get('expires_in')));
+  state.settings.connected = true; persist();
+}
 async function getToken(interactive) {
   if (hasToken()) return token;
+  if (isIOS) return redirectToGoogle();
   await loadGIS();
   return new Promise((res, rej) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: state.settings.clientId.trim(),
       scope: 'https://www.googleapis.com/auth/drive.file',
-      callback: (r) => { if (r.error) return rej(new Error(r.error_description || r.error)); token = r.access_token; tokenExp = Date.now() + (r.expires_in || 3600) * 1000; try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ t: token, exp: tokenExp })); } catch {} res(token); },
+      callback: (r) => { if (r.error) return rej(new Error(r.error_description || r.error)); saveToken(r.access_token, r.expires_in); res(token); },
       error_callback: (e) => rej(new Error(e.type === 'popup_closed' ? 'janela fechada antes de autorizar' : (e.message || e.type || 'erro de autorização'))),
     });
     client.requestAccessToken({ prompt: interactive ? 'select_account' : '' });
   });
 }
 async function gfetch(url, opts = {}, interactive = false) {
+  if (isIOS && !interactive && !hasToken()) throw new Error('sessão expirou; toque no topo para sincronizar');
   const t = await getToken(interactive);
   const r = await fetch(url, { ...opts, headers: { Authorization: 'Bearer ' + t, ...(opts.headers || {}) } });
   if (r.status === 401) { dropToken(); throw new Error('sessão expirou; sincronize de novo'); }
@@ -705,8 +732,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---------- início ---------- */
 if (window.matchMedia('(min-width: 821px)').matches) $('#filtersBox').open = true;
-refreshTplFilter(); renderList(); paintSyncState(); setMode('edit');
+refreshTplFilter(); readRedirect(); renderList(); paintSyncState(); setMode('edit');
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
-// carrega o script do Google antes, para a janela abrir já no toque
-if (state.settings.connected && navigator.onLine) loadGIS().catch(() => {});
+// carrega o script do Google antes, para a janela abrir já no clique
+if (!isIOS && state.settings.connected && navigator.onLine) loadGIS().catch(() => {});
 if (state.settings.connected && navigator.onLine) setTimeout(() => syncNow(false), 1500);
